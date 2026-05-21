@@ -1,0 +1,27 @@
+{
+  "id": "7c3d73bb-0e78-4ef1-8e9d-84b25e4c3b7d",
+  "name": "Coffee",
+  "publisher": "Coffee",
+  "brief": "Coffee Business Central extension",
+  "description": "Basic setup objects for the Coffee solution.",
+  "version": "1.0.0.1",
+  "runtime": "13.0",
+  "target": "OnPrem",
+  "application": "24.0.0.0",
+  "platform": "24.0.39940.0",
+  "resourceExposurePolicy": {
+    "allowDebugging": true,
+    "allowDownloadingSource": true,
+    "includeSourceInSymbolFile": true,
+    "applyToDevExtension": false
+  },
+  "idRanges": [
+    {
+      "from": 50200,
+      "to": 50299
+    }
+  ],
+  "build": {
+    "by": "AL Language Extension,18.0.2190758"
+  }
+}
