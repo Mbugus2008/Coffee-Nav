@@ -42,6 +42,10 @@
                 {
                     ApplicationArea = All;
                 }
+                field("Multiple delivery"; Rec."Multiple delivery")
+                {
+                    ApplicationArea = All;
+                }
                 field("Global Dimension Code"; Rec."Global Dimension Code")
                 {
                     ApplicationArea = All;

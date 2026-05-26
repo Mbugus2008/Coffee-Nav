@@ -52,6 +52,11 @@
             Caption = 'ID No';
             DataClassification = CustomerContent;
         }
+        field(50269; "Multiple delivery"; Boolean)
+        {
+            Caption = 'Multiple delivery';
+            DataClassification = CustomerContent;
+        }
     }
 }
 
