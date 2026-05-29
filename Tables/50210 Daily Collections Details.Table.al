@@ -138,7 +138,7 @@
     }
     keys
     {
-        key(PK; "No.")
+        key(PK; "Collection Number")
         {
             Clustered = true;
         }
