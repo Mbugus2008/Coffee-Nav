@@ -1,0 +1,114 @@
+name: CD — Build & Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: cd-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build & Release AL Extension
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: 📥 Checkout
+        uses: actions/checkout@v4
+
+      - name: 🔧 Read app.json metadata
+        id: appinfo
+        shell: pwsh
+        run: |
+          $app = Get-Content app.json | ConvertFrom-Json
+          echo "name=$($app.name)" >> $env:GITHUB_OUTPUT
+          echo "version=$($app.version)" >> $env:GITHUB_OUTPUT
+          echo "runtime=$($app.runtime)" >> $env:GITHUB_OUTPUT
+          echo "publisher=$($app.publisher)" >> $env:GITHUB_OUTPUT
+          echo "application=$($app.application)" >> $env:GITHUB_OUTPUT
+
+
+      - name: 🐳 Install BcContainerHelper
+        shell: pwsh
+        run: |
+          Install-Module -Name BcContainerHelper -Force -AllowClobber -Scope CurrentUser
+
+      - name: 🏗️ Compile AL Extension
+        shell: pwsh
+        env:
+          APP_NAME: ${{ steps.appinfo.outputs.name }}
+          APP_VERSION: ${{ steps.appinfo.outputs.version }}
+          APP_PUBLISHER: ${{ steps.appinfo.outputs.publisher }}
+          APP_RUNTIME: ${{ steps.appinfo.outputs.runtime }}
+          APP_APPLICATION: ${{ steps.appinfo.outputs.application }}
+        run: |
+          $ErrorActionPreference = "Stop"
+
+          $appFileName = "$env:APP_NAME`_$env:APP_PUBLISHER`_$env:APP_VERSION.app"
+          $appFile = "output/$appFileName"
+
+          Compile-AppInBcContainer `
+            -appProjectFolder ${{ github.workspace }} `
+            -appOutputFolder "${{ github.workspace }}/output" `
+            -appSymbolsFolder "${{ github.workspace }}/.alpackages" `
+            -containerName "bc-release-${{ github.run_id }}" `
+            -artifactUrl (Get-BCArtifactUrl -country w1 -version $env:APP_APPLICATION -select Closest) `
+            -credential $credential `
+            -enableTaskScheduler:$false `
+            -ErrorAction Stop
+
+          if (-not (Test-Path $appFile)) {
+            Write-Error "App file not found: $appFile"
+            exit 1
+          }
+
+          $hash = (Get-FileHash -Path $appFile -Algorithm SHA256).Hash
+          Write-Host "✅ Build complete: $appFileName ($hash)"
+
+          # Write checksum for release notes
+          echo "sha256=$hash" >> $env:GITHUB_OUTPUT
+          echo "appfile=$appFileName" >> $env:GITHUB_OUTPUT
+
+      - name: 📤 Upload .app artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: coffee-nav-app-release
+          path: output/*.app
+          retention-days: 30
+
+      - name: 🚀 Create GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          name: Coffee Nav v${{ steps.appinfo.outputs.version }}
+          body: |
+            ## ☕ Coffee Nav v${{ steps.appinfo.outputs.version }}
+
+            Business Central AL Extension
+
+            ### Build Info
+            | Property | Value |
+            |----------|-------|
+            | **Application** | ${{ steps.appinfo.outputs.application }} |
+            | **Runtime** | ${{ steps.appinfo.outputs.runtime }} |
+            | **Publisher** | ${{ steps.appinfo.outputs.publisher }} |
+            | **Platform** | v24.0 |
+
+            ### 📱 Download
+            Download the `.app` file below and upload to your Business Central environment.
+
+            ### ✅ Verification
+            ```
+            SHA256: ${{ steps.appinfo.outputs.build }}
+            ```
+          files: output/*.app
+          generate_release_notes: true
+          draft: false
+          prerelease: false

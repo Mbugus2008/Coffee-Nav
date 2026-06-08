@@ -1,0 +1,90 @@
+name: CI — Build & Test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build AL Extension
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    strategy:
+      fail-fast: false
+
+    steps:
+      - name: 📥 Checkout
+        uses: actions/checkout@v4
+
+      - name: 🔧 Read app.json metadata
+        id: appinfo
+        shell: pwsh
+        run: |
+          $app = Get-Content app.json | ConvertFrom-Json
+          echo "name=$($app.name)" >> $env:GITHUB_OUTPUT
+          echo "version=$($app.version)" >> $env:GITHUB_OUTPUT
+          echo "runtime=$($app.runtime)" >> $env:GITHUB_OUTPUT
+          echo "publisher=$($app.publisher)" >> $env:GITHUB_OUTPUT
+          echo "application=$($app.application)" >> $env:GITHUB_OUTPUT
+
+      - name: 🐳 Install BcContainerHelper
+        shell: pwsh
+        run: |
+          Install-Module -Name BcContainerHelper -Force -AllowClobber -Scope CurrentUser
+          Install-Module -Name Az -Force -AllowClobber -Scope CurrentUser
+
+      - name: 🏗️ Compile AL Extension
+        shell: pwsh
+        env:
+          APP_NAME: ${{ steps.appinfo.outputs.name }}
+          APP_VERSION: ${{ steps.appinfo.outputs.version }}
+          APP_PUBLISHER: ${{ steps.appinfo.outputs.publisher }}
+          APP_RUNTIME: ${{ steps.appinfo.outputs.runtime }}
+          APP_APPLICATION: ${{ steps.appinfo.outputs.application }}
+        run: |
+          $ErrorActionPreference = "Stop"
+
+          $appFile = "output/$env:APP_NAME`_$env:APP_PUBLISHER`_$env:APP_VERSION.app"
+
+          # Use navcontainerhelper to compile the AL project
+          # Using the artifact matching the application version from the project
+          Compile-AppInBcContainer `
+            -appProjectFolder ${{ github.workspace }} `
+            -appOutputFolder "${{ github.workspace }}/output" `
+            -appSymbolsFolder "${{ github.workspace }}/.alpackages" `
+            -containerName "bc-build-${{ github.run_id }}" `
+            -artifactUrl (Get-BCArtifactUrl -country w1 -version $env:APP_APPLICATION -select Closest) `
+            -credential $credential `
+            -enableTaskScheduler:$false `
+            -ErrorAction Stop
+
+          Write-Host "✅ Build complete: $appFile"
+
+          if (-not (Test-Path $appFile)) {
+            Write-Error "App file not found: $appFile"
+            exit 1
+          }
+
+          Write-Host "App file: $(Get-Item $appFile).Length bytes"
+
+      - name: 📤 Upload compiled .app artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: coffee-nav-app
+          path: output/*.app
+          retention-days: 7
+
+      - name: 📤 Upload app symbols
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: app-symbols
+          path: .alpackages/*.app
+          retention-days: 7

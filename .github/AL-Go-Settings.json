@@ -1,0 +1,42 @@
+{
+  "type": "PTE",
+  "powerPlatformSolutionFolder": "",
+  "appFolders": [],
+  "testFolders": [],
+  "bcptTestFolders": [],
+  "pageScriptingTests": [],
+  "runs-on": "ubuntu-latest",
+  "useCompilerFolder": false,
+  "doNotRunBcptTests": true,
+  "doNotRunTests": false,
+  "doNotPublishApps": false,
+  "doNotSignApps": false,
+  "doNotRunPageScriptingTests": true,
+  "memoryLimit": "",
+  "templateUrl": "",
+  "templateBranch": "",
+  "appDependencyProbingPaths": [],
+  "alDoc": {
+    "continuousDeployment": false
+  },
+  "trustedSigning": {
+    "Endpoint": "",
+    "Account": "",
+    "CertificateProfile": ""
+  },
+  "deployTo<environment>": [],
+  "environments": [],
+  "enableTaskScheduler": false,
+  "skipUpgrade": false,
+  "githubRunner": "ubuntu-latest",
+  "githubRunnerShell": "pwsh",
+  "alwaysBuildAllProjects": false,
+  "repoVersion": "1.0",
+  "applicationDependency": "24.0.0.0",
+  "country": "w1",
+  "artifact": "",
+  "appSourceCopMandatoryAffixes": [],
+  "assignPremiumPlan": false,
+  "obsoleteTagMinAllowedMajorMinor": "0.0",
+  "doNotBuildTests": false
+}

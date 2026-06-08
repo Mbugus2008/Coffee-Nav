@@ -19,14 +19,47 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Run daily update script
-        shell: bash
+      - name: 🐳 Install BcContainerHelper
+        shell: pwsh
         run: |
-          set -euo pipefail
-          # Add project-specific update commands here.
-          # Example:
-          # echo "Sync AL dependencies or generated files here"
+          Install-Module -Name BcContainerHelper -Force -AllowClobber -Scope CurrentUser
+
+      - name: 🔄 Update AL symbols & dependencies
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Continue"
+
+          $app = Get-Content app.json | ConvertFrom-Json
+          $artifactUrl = Get-BCArtifactUrl -country w1 -version $app.application -select Closest
+
+          Write-Host "Refreshing symbols from artifact: $artifactUrl"
+
+          # Download latest platform symbols
+          New-BcContainer `
+            -containerName "bc-symbols-${{ github.run_id }}" `
+            -artifactUrl $artifactUrl `
+            -accept_eula `
+            -auth NavUserPassword `
+            -Credential (New-Object PSCredential('admin', (ConvertTo-SecureString 'P@ssword1' -AsPlainText -Force))) `
+            -doNotExportObjectsToText `
+            -doNotUseRuntimeFolder `
+            -updateHosts
+
+          # Extract symbols from system apps into .alpackages
+          $symbolsPath = "${{ github.workspace }}/.alpackages"
+          if (-not (Test-Path $symbolsPath)) { New-Item -ItemType Directory -Path $symbolsPath -Force | Out-Null }
+
+          $systemApps = Get-ChildItem "C:\bc-symbols-${{ github.run_id }}\*.app" -Recurse -ErrorAction SilentlyContinue
+          foreach ($appFile in $systemApps) {
+            Copy-Item $appFile.FullName -Destination (Join-Path $symbolsPath $appFile.Name) -Force
+          }
+
+          Remove-BcContainer -containerName "bc-symbols-${{ github.run_id }}" -ErrorAction SilentlyContinue
+
+          Write-Host "✅ Symbols refreshed"
 
       - name: Commit and push when changed
         shell: bash
@@ -39,5 +72,5 @@ jobs:
             echo "No changes to commit"
             exit 0
           fi
-          git commit -m "chore: daily automated update"
+          git commit -m "chore: daily automated symbol & dependency update"
           git push
