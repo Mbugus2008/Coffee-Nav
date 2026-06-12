@@ -15,6 +15,7 @@
             Caption = 'Farmers Number';
             DataClassification = CustomerContent;
             TableRelation = Customer."No.";
+            ValidateTableRelation = false;
         }
         field(20; "Collections Date"; Date)
         {
