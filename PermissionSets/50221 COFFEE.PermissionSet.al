@@ -24,6 +24,7 @@
         page "Coffee Role Center" = X,
         tabledata Customer = RIMD,
         table Customer = X,
-        page "Coffee Farmers" = X;
+        page "Coffee Farmers" = X,
+        xmlport "Coffee Farmer Import" = X;
 }
 
